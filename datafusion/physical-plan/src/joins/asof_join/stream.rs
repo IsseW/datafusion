@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
-use std::sync::Arc;
-
 use arrow::datatypes::SchemaRef;
 use datafusion_common::{JoinSide, internal_err};
 use datafusion_execution::async_try_stream;
@@ -14,7 +12,6 @@ use crate::metrics::{BaselineMetrics, ExecutionPlanMetricsSet, Gauge, MetricBuil
 use crate::stream::{ObservedStream, RecordBatchStreamAdapter};
 
 use super::asof_processor::{AsOfProcessor, JoinStep};
-use super::exec::BroadcastRightInput;
 
 #[derive(Clone)]
 pub(super) struct AsOfJoinMetrics {
@@ -43,8 +40,6 @@ pub(super) struct AsOfJoinStream {
     pub(super) left: SendableRecordBatchStream,
     pub(super) right: SendableRecordBatchStream,
     pub(super) processor: AsOfProcessor,
-    /// Retains the shared right batches and their memory reservation.
-    pub(super) _right_input: Arc<BroadcastRightInput>,
     pub(super) metrics: AsOfJoinMetrics,
 }
 
@@ -55,7 +50,6 @@ impl AsOfJoinStream {
             mut left,
             mut right,
             mut processor,
-            _right_input: right_input,
             metrics,
         } = self;
         let baseline = metrics.baseline.clone();
@@ -83,7 +77,6 @@ impl AsOfJoinStream {
                     JoinStep::Finished => break,
                 }
             }
-            drop(right_input);
             Ok(())
         });
         let stream = Box::pin(RecordBatchStreamAdapter::new(schema, stream));
